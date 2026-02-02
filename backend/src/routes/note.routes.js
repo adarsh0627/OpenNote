@@ -1,9 +1,16 @@
 const express = require("express");
 const upload = require("../middlewares/upload.middleware");
-const { uploadNoteController } = require("../controllers/note.controller");
+const {
+  uploadNoteController,
+  getAllNotesController,
+  getNoteByIdController,
+} = require("../controllers/note.controller");
 const { authMiddleware } = require("../middlewares/auth.middleware");
 
 const router = express.Router();
+
+router.get("/notes", getAllNotesController);
+router.get("/notes/:id", getNoteByIdController);
 
 router.post(
   "/notes",

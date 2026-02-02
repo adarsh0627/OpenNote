@@ -1,6 +1,6 @@
 const Note = require("../models/note.model");
 
-const uploadNote = async ({
+const uploadNote = ({
   title,
   description,
   tags,
@@ -9,7 +9,7 @@ const uploadNote = async ({
   thumbnailUrl,
   userId,
 }) => {
-  const note = await Note.create({
+  return Note.create({
     title,
     description,
     tags,
@@ -18,8 +18,6 @@ const uploadNote = async ({
     thumbnail: thumbnailUrl,
     uploadedBy: userId,
   });
-
-  return note;
 };
 
 module.exports = { uploadNote };

@@ -14,6 +14,10 @@ exports.registerUser = async ({ userName, email, password, education }) => {
     throw new Error("User already exists");
   }
 
+  if (password.length < 6) {
+    throw new Error("Password must be at least 6 characters long");
+  }
+
   const hashedPassword = await bcrypt.hash(password, 10);
 
   const user = await User.create({
@@ -44,7 +48,7 @@ exports.loginUser = async ({ email, password }) => {
   }
 
   const token = jwt.sign(
-    { id: user._id, email: user.email },
+    { id: user._id },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRE }
   );
