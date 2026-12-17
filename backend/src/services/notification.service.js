@@ -16,6 +16,14 @@ exports.getUserNotifications = async (userId) => {
     .sort({ createdAt: -1 });
 };
 
+exports.markAllAsRead = async (userId) => {
+  const result = await Notification.updateMany(
+    { user: userId, isRead: false },
+    { $set: { isRead: true } }
+  );
+  return { modifiedCount: result.modifiedCount };
+};
+
 exports.markAsRead = async (notificationId, userId) => {
   const notification = await Notification.findOne({
     _id: notificationId,

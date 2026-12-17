@@ -1,6 +1,7 @@
 const {
   getUserNotifications,
   markAsRead,
+  markAllAsRead,
 } = require("../services/notification.service");
 
 exports.getNotificationsController = async (req, res) => {
@@ -10,6 +11,23 @@ exports.getNotificationsController = async (req, res) => {
     res.status(200).json({
       success: true,
       notifications,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+exports.markAllNotificationsReadController = async (req, res) => {
+  try {
+    const result = await markAllAsRead(req.user.id);
+
+    res.status(200).json({
+      success: true,
+      message: "All notifications marked as read",
+      ...result,
     });
   } catch (error) {
     res.status(500).json({
