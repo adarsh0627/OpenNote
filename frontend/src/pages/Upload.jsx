@@ -2,6 +2,8 @@ import React, { useRef, useState } from 'react'
 import Navbar from '../components/layout/Navbar'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react';
+import { uploadNote } from '../api/apis';
+import toast from 'react-hot-toast';
 
 const Upload = () => {
   const navigate = useNavigate();
@@ -9,28 +11,24 @@ const Upload = () => {
   const [description, setDescription] = useState('');
   const [tags, setTags] = useState('');
   const [price, setPrice] = useState('');
-  const [thumbnail, setThumbnail] = useState('');
+  const [thumbnail, setThumbnail] = useState(null);
   const [file, setFile] = useState(null);
   const fileRef = useRef(null);
 
-  const submitHandler = (e) => {
+  const submitHandler = async (e) => {
     e.preventDefault();
 
-    console.log({
-      title,
-      description,
-      tags,
-      price,
-      thumbnail,
-      file,
-    });
+    const formData = new FormData();
+    formData.append("title",title);
+    formData.append("description",description);
+    formData.append('price',price);
+    formData.append('tags',tags);
+    formData.append('file',file);
+    formData.append('thumbnail',thumbnail);
 
-    setTitle('');
-    setDescription('');
-    setTags('');
-    setPrice('');
-    setThumbnail('');
-    fileRef.current.value = null;
+    await uploadNote(formData);
+    toast.success("Note is uploaded successfully");
+    navigate('/');
   }
 
   return (
@@ -96,12 +94,11 @@ const Upload = () => {
             <div className="flex flex-col gap-1">
               <label className="text-gray-700 font-medium text-lg">Thumbnail : </label>
               <input
-                type="url"
+                type="file"
+                accept='image/*'
                 required
-                value={thumbnail}
-                onChange={(e) => setThumbnail(e.target.value)}
+                onChange={(e) => setThumbnail(e.target.files[0])}
                 className="bg-gray-50 border border-gray-200 p-2 rounded-lg text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                placeholder="Enter thumbnail url here"
               />
             </div>
             <div className="flex flex-col gap-1">

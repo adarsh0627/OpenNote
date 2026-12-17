@@ -1,28 +1,27 @@
 const jwt = require("jsonwebtoken");
-require("dotenv").config();
+const User = require("../models/user.model");
 
-exports.authMiddleware = (req, res, next) => {
+exports.authMiddleware = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
-
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({
-        success: false,
-        message: "Authorization token missing",
-      });
+      return res.status(401).json({ success: false, message: "No token provided" });
     }
 
     const token = authHeader.split(" ")[1];
-
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    req.user = decoded;
+    const user = await User.findById(decoded.id).select("_id email userName");
+    if (!user) {
+      return res.status(401).json({ success: false, message: "User not found" });
+    }
 
+    req.user = { id: user._id, email: user.email, userName: user.userName };
     next();
   } catch (error) {
-    return res.status(401).json({
-      success: false,
-      message: "Invalid or expired token",
-    });
+    if (error.name === "TokenExpiredError") {
+      return res.status(401).json({ success: false, message: "Token expired", code: "TOKEN_EXPIRED" });
+    }
+    return res.status(401).json({ success: false, message: "Invalid token" });
   }
 };

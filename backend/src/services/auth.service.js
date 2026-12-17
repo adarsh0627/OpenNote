@@ -2,56 +2,93 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/user.model");
 
-exports.registerUser = async ({ userName, email, password, education }) => {
-  if (!userName || !email || !password) {
-    throw new Error("All required fields must be provided");
-  }
+const generateTokens = (userId) => {
+  const accessToken = jwt.sign(
+    { id: userId },
+    process.env.JWT_SECRET,
+    { expiresIn: process.env.JWT_EXPIRE || "15m" }
+  );
 
-  email = email.toLowerCase();
+  const refreshToken = jwt.sign(
+    { id: userId },
+    process.env.JWT_REFRESH_SECRET,
+    { expiresIn: process.env.JWT_REFRESH_EXPIRE || "7d" }
+  );
+
+  return { accessToken, refreshToken };
+};
+
+exports.registerUser = async ({ userName, email, password, education }) => {
+  email = email.toLowerCase().trim();
 
   const existingUser = await User.findOne({ email });
-  if (existingUser) {
-    throw new Error("User already exists");
-  }
+  if (existingUser) throw new Error("An account with this email already exists");
 
-  if (password.length < 6) {
-    throw new Error("Password must be at least 6 characters long");
-  }
-
-  const hashedPassword = await bcrypt.hash(password, 10);
+  const hashedPassword = await bcrypt.hash(password, 12);
 
   const user = await User.create({
-    userName,
+    userName: userName.trim(),
     email,
     password: hashedPassword,
-    education,
+    education: education?.trim(),
   });
 
-  return user;
+  const { accessToken, refreshToken } = generateTokens(user._id);
+
+  await User.findByIdAndUpdate(user._id, {
+    $push: { refreshTokens: refreshToken },
+  });
+
+  return { user, accessToken, refreshToken };
 };
 
 exports.loginUser = async ({ email, password }) => {
-  if (!email || !password) {
-    throw new Error("Email and password are required");
-  }
+  email = email.toLowerCase().trim();
 
-  email = email.toLowerCase();
+  const user = await User.findOne({ email }).select("+password +refreshTokens");
+  if (!user) throw new Error("Invalid email or password");
 
-  const user = await User.findOne({ email }).select("+password");
-  if (!user) {
-    throw new Error("Invalid email or password");
-  }
+  if (!user.isActive) throw new Error("Account has been deactivated");
 
   const isPasswordMatched = await bcrypt.compare(password, user.password);
-  if (!isPasswordMatched) {
-    throw new Error("Invalid email or password");
+  if (!isPasswordMatched) throw new Error("Invalid email or password");
+
+  const { accessToken, refreshToken } = generateTokens(user._id);
+
+  let tokens = user.refreshTokens || [];
+  if (tokens.length >= 5) tokens = tokens.slice(-4);
+  tokens.push(refreshToken);
+
+  await User.findByIdAndUpdate(user._id, { refreshTokens: tokens });
+
+  return { user, accessToken, refreshToken };
+};
+
+exports.refreshAccessToken = async (refreshToken) => {
+  if (!refreshToken) throw new Error("Refresh token required");
+
+  let decoded;
+  try {
+    decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+  } catch {
+    throw new Error("Invalid or expired refresh token");
   }
 
-  const token = jwt.sign(
-    { id: user._id },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRE }
-  );
+  const user = await User.findById(decoded.id).select("+refreshTokens");
+  if (!user) throw new Error("User not found");
 
-  return { user, token };
+  const tokenIndex = user.refreshTokens.indexOf(refreshToken);
+  if (tokenIndex === -1) throw new Error("Refresh token revoked");
+
+  const { accessToken, refreshToken: newRefreshToken } = generateTokens(user._id);
+  user.refreshTokens[tokenIndex] = newRefreshToken;
+  await user.save();
+
+  return { accessToken, refreshToken: newRefreshToken };
+};
+
+exports.logoutUser = async (userId, refreshToken) => {
+  await User.findByIdAndUpdate(userId, {
+    $pull: { refreshTokens: refreshToken },
+  });
 };

@@ -1,13 +1,20 @@
-const { registerUser, loginUser } = require("../services/auth.service");
+const {
+  registerUser,
+  loginUser,
+  refreshAccessToken,
+  logoutUser,
+} = require("../services/auth.service");
 const User = require("../models/user.model");
 
-exports.signUpController = async (req, res) => {
+exports.signUpController = async (req, res, next) => {
   try {
-    const user = await registerUser(req.body);
+    const { user, accessToken, refreshToken } = await registerUser(req.body);
 
     res.status(201).json({
       success: true,
-      message: "User registered successfully",
+      message: "Account created successfully",
+      accessToken,
+      refreshToken,
       user: {
         id: user._id,
         userName: user.userName,
@@ -16,53 +23,79 @@ exports.signUpController = async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(400).json({
-      success: false,
-      message: error.message,
-    });
+    next(error);
   }
 };
 
-exports.signInController = async (req, res) => {
+exports.signInController = async (req, res, next) => {
   try {
-    const { user, token } = await loginUser(req.body);
+    const { user, accessToken, refreshToken } = await loginUser(req.body);
 
     res.status(200).json({
       success: true,
-      token,
+      accessToken,
+      refreshToken,
       user: {
         id: user._id,
         userName: user.userName,
         email: user.email,
+        education: user.education,
       },
     });
   } catch (error) {
-    res.status(401).json({
-      success: false,
-      message: error.message,
-    });
+    next(error);
   }
 };
 
-exports.getProfileController = async (req, res) => {
+exports.refreshTokenController = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user.id).select("-password");
+    const { refreshToken } = req.body;
+    const tokens = await refreshAccessToken(refreshToken);
+    res.status(200).json({ success: true, ...tokens });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.logoutController = async (req, res, next) => {
+  try {
+    const { refreshToken } = req.body;
+    await logoutUser(req.user.id, refreshToken);
+    res.status(200).json({ success: true, message: "Logged out successfully" });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getProfileController = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id).select("-password -refreshTokens");
 
     if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
+      return res.status(404).json({ success: false, message: "User not found" });
     }
 
-    res.status(200).json({
-      success: true,
-      user,
-    });
+    res.status(200).json({ success: true, user });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Failed to fetch profile",
+    next(error);
+  }
+};
+
+exports.updateProfileController = async (req, res, next) => {
+  try {
+    const allowedFields = ["userName", "education"];
+    const updates = {};
+    allowedFields.forEach((f) => {
+      if (req.body[f] !== undefined) updates[f] = req.body[f];
     });
+
+    const user = await User.findByIdAndUpdate(req.user.id, updates, {
+      new: true,
+      runValidators: true,
+    }).select("-password -refreshTokens");
+
+    res.status(200).json({ success: true, user });
+  } catch (error) {
+    next(error);
   }
 };

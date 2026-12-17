@@ -7,6 +7,9 @@ const notificationSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+    title: String,
+    type: { type: String },
+    data: Object,
     message: {
       type: String,
       required: true,
