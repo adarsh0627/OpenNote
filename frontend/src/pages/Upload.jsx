@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react'
 import Navbar from '../components/layout/Navbar'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Loader2 } from 'lucide-react';
 import { uploadNote } from '../api/apis';
 import toast from 'react-hot-toast';
 
@@ -13,12 +13,14 @@ const Upload = () => {
   const [price, setPrice] = useState('');
   const [thumbnail, setThumbnail] = useState(null);
   const [file, setFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
   const fileRef = useRef(null);
 
   const submitHandler = async (e) => {
     e.preventDefault();
+    if (uploading) return;
 
-    if (price > 0 && price < 10) return toast.error("Price must be 0 (free) or at least ₹10");
+    if (price !== 0 && price <= 10) return toast.error("Price must be 0 (free) or more than ₹10");
     if (thumbnail.size > 10 * 1024 * 1024) return toast.error("Thumbnail must be under 10 MB");
     if (file.size > 10 * 1024 * 1024) return toast.error("PDF must be under 10 MB");
 
@@ -30,12 +32,15 @@ const Upload = () => {
     formData.append('file',file);
     formData.append('thumbnail',thumbnail);
 
+    setUploading(true);
     try {
       await uploadNote(formData);
       toast.success("Note is uploaded successfully");
       navigate('/');
     } catch (error) {
-      toast.error(error.response?.data?.message || "Upload failed");
+      toast.error(error.response?.data?.message || "Upload failed. Please try again.");
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -98,6 +103,7 @@ const Upload = () => {
                 className="bg-gray-50 border border-gray-200 p-2 rounded-lg text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 placeholder="Enter price in ₹"
               />
+              <p className="text-sm text-gray-500">Enter 0 for free, or a price more than ₹10.</p>
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-gray-700 font-medium text-lg">Thumbnail : </label>
@@ -121,8 +127,9 @@ const Upload = () => {
                 placeholder="Enter title here"
               />
             </div>
-            <button type='submit' className="bg-indigo-600 hover:bg-indigo-700 transition p-3 rounded-lg text-lg font-semibold text-white">
-              Upload
+            <button type='submit' disabled={uploading} className="flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 disabled:cursor-not-allowed transition p-3 rounded-lg text-lg font-semibold text-white">
+              {uploading && <Loader2 size={20} className="animate-spin" />}
+              {uploading ? 'Uploading...' : 'Upload'}
             </button>
 
           </form>

@@ -15,7 +15,7 @@ exports.validateNoteUpload = [
     .notEmpty().withMessage("Price is required")
     .isFloat({ min: 0 }).withMessage("Price must be 0 or more")
     .custom((v) => {
-      if (Number(v) > 0 && Number(v) < 10) throw new Error("Minimum paid price is ₹10");
+      if (Number(v) > 0 && Number(v) <= 10) throw new Error("Price must be 0 (free) or more than ₹10");
       return true;
     }),
 
