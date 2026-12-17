@@ -18,6 +18,10 @@ const Upload = () => {
   const submitHandler = async (e) => {
     e.preventDefault();
 
+    if (price > 0 && price < 10) return toast.error("Price must be 0 (free) or at least ₹10");
+    if (thumbnail.size > 10 * 1024 * 1024) return toast.error("Thumbnail must be under 10 MB");
+    if (file.size > 10 * 1024 * 1024) return toast.error("PDF must be under 10 MB");
+
     const formData = new FormData();
     formData.append("title",title);
     formData.append("description",description);
@@ -26,9 +30,13 @@ const Upload = () => {
     formData.append('file',file);
     formData.append('thumbnail',thumbnail);
 
-    await uploadNote(formData);
-    toast.success("Note is uploaded successfully");
-    navigate('/');
+    try {
+      await uploadNote(formData);
+      toast.success("Note is uploaded successfully");
+      navigate('/');
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Upload failed");
+    }
   }
 
   return (
